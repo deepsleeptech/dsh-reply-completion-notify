@@ -15,8 +15,8 @@
 
 ### 通过 Discover 安装（自定义插件索引）
 
-1. 在 DSH 的 **插件（Plugins）** 页面，启用实验性插件 **Custom plugin indexes**。
-2. 打开 **Discover**，点击 **Add index source**，填入：
+1. 在 DSH 的 **插件（Plugins）** 页面，在 **实验性插件（Experimental plugins）** 下启用 **自定义插件索引（Custom plugin indexes）**。
+2. 打开 **发现（Discover）**，点击 **添加索引源（Add index source）**，填入：
    `https://deepsleeptech.github.io/dsh-reply-completion-notify/index.json`
 3. 找到“回复完成提醒”，选择 `1.0.0` 并安装。
 
