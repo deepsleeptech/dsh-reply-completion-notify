@@ -6,6 +6,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'replyCompletionNotify'
     const SETTINGS_NAMESPACE = 'reply-completion-notify'
+    const DEFAULT_DURATION_SEC = 5
     const DEFAULTS = Object.freeze({
       enabled: true,
       notifyOnCovered: true,
@@ -17,6 +18,8 @@ window.__ModuleLoader__.load({
       showSummary: true,
       minDurationSec: 0,
       titlePrefix: '',
+      durationMode: 'seconds',
+      durationSec: DEFAULT_DURATION_SEC,
     })
     const SETTINGS_FIELDS = Object.keys(DEFAULTS)
 
@@ -53,6 +56,14 @@ window.__ModuleLoader__.load({
         'settings.minDuration': 'Minimum task duration (seconds)',
         'settings.minDurationHint': 'Only notify for replies that take longer than this many seconds. 0 means no limit.',
         'settings.minDurationInvalid': 'Enter a number of seconds greater than or equal to 0.',
+        'settings.duration': 'Notification duration',
+        'settings.durationHint': 'How long each notification stays visible. The test notification uses the same setting.',
+        'settings.durationSeconds': 'Custom duration (seconds)',
+        'settings.durationSecondsHint': 'Close the notification automatically after the specified number of seconds.',
+        'settings.durationForever': 'Keep until clicked',
+        'settings.durationForeverHint': 'Do not close the notification automatically. It stays until you click it; Windows may still dismiss it.',
+        'settings.durationSecInvalid': 'Enter a whole number of seconds greater than or equal to 1.',
+        'settings.secondsUnit': 'seconds',
         'settings.testing': 'Test',
         'settings.testButton': 'Send test notification',
         'settings.testHint': 'Sends a test notification now, regardless of the trigger settings above.',
@@ -102,6 +113,14 @@ window.__ModuleLoader__.load({
         'settings.minDuration': '最短任务时长（秒）',
         'settings.minDurationHint': '只提醒耗时超过该秒数的回复；0 表示不限。',
         'settings.minDurationInvalid': '请输入不小于 0 的秒数。',
+        'settings.duration': '显示时长',
+        'settings.durationHint': '通知在屏幕上停留的时间；测试通知也使用此设置。',
+        'settings.durationSeconds': '自定义时长（秒）',
+        'settings.durationSecondsHint': '通知在指定的秒数后自动关闭。',
+        'settings.durationForever': '永久显示',
+        'settings.durationForeverHint': '通知不会自动关闭，直到你点击它；Windows 仍可能将其收起。',
+        'settings.durationSecInvalid': '请输入不小于 1 的整数秒数。',
+        'settings.secondsUnit': '秒',
         'settings.testing': '测试',
         'settings.testButton': '发送测试通知',
         'settings.testHint': '立即发送一条测试通知，不受上面的触发场景影响。',
@@ -145,6 +164,19 @@ window.__ModuleLoader__.load({
       .rcn-number { width: 88px; text-align: right; }
       .rcn-input:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
       .rcn-input:disabled { opacity: 0.45; cursor: default; }
+      .rcn-duration-row { align-items: stretch; }
+      .rcn-duration-group { display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; }
+      .rcn-duration-head { display: flex; flex-direction: column; }
+      .rcn-choice { display: flex; align-items: flex-start; gap: 8px; min-width: 0; cursor: pointer; }
+      .rcn-radio { flex: 0 0 auto; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+      .rcn-radio:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+      .rcn-radio:disabled { opacity: 0.45; cursor: default; }
+      .rcn-choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .rcn-choice-label { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
+      .rcn-choice-hint { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .rcn-duration-input { display: flex; align-items: center; gap: 8px; margin: -4px 0 0 24px; }
+      .rcn-duration-number { width: 100px; }
+      .rcn-duration-unit { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
       .rcn-test-row { align-items: flex-start; }
       .rcn-test-copy { flex: 1; min-width: 0; }
       .rcn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -200,6 +232,19 @@ window.__ModuleLoader__.load({
     const SUMMARY_LENGTH = 30
     const SUMMARY_SUFFIX = '......'
     const REPLY_WAIT_MS = 1500
+    const MAX_TIMEOUT_MS = 2147483647
+
+    function normalizeDurationSec(value) {
+      const parsed = Number(value)
+      return Number.isFinite(parsed) && parsed >= 1 && Number.isFinite(parsed * 1000)
+        ? Math.round(parsed)
+        : DEFAULT_DURATION_SEC
+    }
+
+    function resolveDuration(settings) {
+      if (settings.durationMode === 'forever') return { mode: 'forever' }
+      return { mode: 'seconds', ms: normalizeDurationSec(settings.durationSec) * 1000 }
+    }
 
     function summarizeReply(text) {
       const normalized = String(text || '').replace(/\s+/gu, ' ').trim()
@@ -282,14 +327,28 @@ window.__ModuleLoader__.load({
     function createNotifier(translate, openSession, getSettings, readLatestReply) {
       const alive = new Set()
 
-      function present(title, body, sessionId, silent) {
+      function present(title, body, sessionId, silent, duration) {
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false
         try {
           const options = { silent }
           if (body) options.body = body
+          // Keep the system from hiding the toast before the configured duration.
+          // Custom mode closes it on its own timer; forever mode leaves dismissal
+          // to the user.
+          options.requireInteraction = true
           const notification = new Notification(title, options)
           alive.add(notification)
-          const forget = () => { alive.delete(notification) }
+          let autoCloseTimer = null
+          const clearAutoClose = () => {
+            if (autoCloseTimer !== null) {
+              clearTimeout(autoCloseTimer)
+              autoCloseTimer = null
+            }
+          }
+          const forget = () => {
+            clearAutoClose()
+            alive.delete(notification)
+          }
           let handled = false
           const onClick = () => {
             if (handled) return
@@ -322,6 +381,25 @@ window.__ModuleLoader__.load({
           notification.addEventListener('click', onClick)
           notification.onclose = forget
           notification.onerror = forget
+
+          let remainingMs = duration && duration.mode === 'seconds' ? duration.ms : 0
+          if (remainingMs > 0) {
+            let wait = 0
+            const armAutoClose = () => {
+              wait = Math.min(remainingMs, MAX_TIMEOUT_MS)
+              autoCloseTimer = setTimeout(() => {
+                autoCloseTimer = null
+                remainingMs -= wait
+                if (remainingMs > 0) {
+                  armAutoClose()
+                  return
+                }
+                try { notification.close() } catch (_error) {}
+                forget()
+              }, wait)
+            }
+            armAutoClose()
+          }
           return true
         } catch (error) {
           console.warn('[reply-completion-notify] could not show notification', error)
@@ -366,6 +444,7 @@ window.__ModuleLoader__.load({
             lines.join('\n'),
             sessionId,
             settings.silent !== false,
+            resolveDuration(settings),
           )
         } catch (error) {
           console.warn('[reply-completion-notify] could not deliver notification', error)
@@ -385,6 +464,7 @@ window.__ModuleLoader__.load({
           translate('settings.testBody'),
           null,
           settings.silent !== false,
+          resolveDuration(settings),
         )
       }
 
@@ -507,10 +587,14 @@ window.__ModuleLoader__.load({
         const [minDurationDraft, setMinDurationDraft] = React.useState(() => (
           String(Number.isFinite(Number(values.minDurationSec)) ? Number(values.minDurationSec) : 0)
         ))
+        const [durationDraft, setDurationDraft] = React.useState(() => (
+          String(normalizeDurationSec(values.durationSec))
+        ))
 
         React.useEffect(() => {
           setPrefixDraft(typeof values.titlePrefix === 'string' ? values.titlePrefix : '')
           setMinDurationDraft(String(Number.isFinite(Number(values.minDurationSec)) ? Number(values.minDurationSec) : 0))
+          setDurationDraft(String(normalizeDurationSec(values.durationSec)))
         }, [snapshot.revision])
 
         const change = async (field, value) => {
@@ -580,6 +664,23 @@ window.__ModuleLoader__.load({
             return
           }
           void change('minDurationSec', next)
+        }
+
+        const saveDuration = () => {
+          const saved = normalizeDurationSec(values.durationSec)
+          const raw = durationDraft.trim()
+          const parsed = Number(raw)
+          if (raw === '' || !Number.isFinite(parsed) || !Number.isInteger(parsed)
+            || parsed < 1 || !Number.isFinite(parsed * 1000)) {
+            setDurationDraft(String(saved))
+            flash(translate('settings.durationSecInvalid'), 'error')
+            return
+          }
+          if (parsed === saved) {
+            setDurationDraft(String(saved))
+            return
+          }
+          void change('durationSec', parsed)
         }
 
         const heading = h('div', { className: 'rcn-heading', key: 'heading' },
@@ -682,6 +783,75 @@ window.__ModuleLoader__.load({
           }),
         )
 
+        const durationMode = values.durationMode === 'forever' ? 'forever' : 'seconds'
+        const durationRow = h('div', { className: 'rcn-row rcn-duration-row', key: 'duration' },
+          h('div', {
+            className: 'rcn-duration-group',
+            role: 'radiogroup',
+            'aria-labelledby': 'rcn-duration-label',
+            'aria-describedby': 'rcn-duration-hint',
+          },
+            h('div', { className: 'rcn-duration-head' },
+              h('div', { className: 'rcn-row-label', id: 'rcn-duration-label' }, translate('settings.duration')),
+              h('div', { className: 'rcn-row-hint', id: 'rcn-duration-hint' }, translate('settings.durationHint')),
+            ),
+            h('label', { className: 'rcn-choice' },
+              h('input', {
+                type: 'radio',
+                name: 'rcn-duration-mode',
+                className: 'rcn-radio',
+                value: 'seconds',
+                checked: durationMode === 'seconds',
+                disabled: !writable,
+                'aria-describedby': 'rcn-duration-seconds-hint',
+                onChange: () => { void change('durationMode', 'seconds') },
+              }),
+              h('span', { className: 'rcn-choice-text' },
+                h('span', { className: 'rcn-choice-label' }, translate('settings.durationSeconds')),
+                h('span', { className: 'rcn-choice-hint', id: 'rcn-duration-seconds-hint' }, translate('settings.durationSecondsHint')),
+              ),
+            ),
+            h('div', { className: 'rcn-duration-input' },
+              h('input', {
+                type: 'number',
+                min: 1,
+                step: 1,
+                inputMode: 'numeric',
+                className: 'rcn-input rcn-number rcn-duration-number',
+                'aria-label': translate('settings.durationSeconds'),
+                'aria-describedby': 'rcn-duration-seconds-hint',
+                value: durationDraft,
+                disabled: !writable || durationMode !== 'seconds',
+                onChange: (event) => setDurationDraft(event.target.value),
+                onBlur: saveDuration,
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    event.currentTarget.blur()
+                  }
+                },
+              }),
+              h('span', { className: 'rcn-duration-unit', 'aria-hidden': true }, translate('settings.secondsUnit')),
+            ),
+            h('label', { className: 'rcn-choice' },
+              h('input', {
+                type: 'radio',
+                name: 'rcn-duration-mode',
+                className: 'rcn-radio',
+                value: 'forever',
+                checked: durationMode === 'forever',
+                disabled: !writable,
+                'aria-describedby': 'rcn-duration-forever-hint',
+                onChange: () => { void change('durationMode', 'forever') },
+              }),
+              h('span', { className: 'rcn-choice-text' },
+                h('span', { className: 'rcn-choice-label' }, translate('settings.durationForever')),
+                h('span', { className: 'rcn-choice-hint', id: 'rcn-duration-forever-hint' }, translate('settings.durationForeverHint')),
+              ),
+            ),
+          ),
+        )
+
         const group = (key, headingKey, fields, extraRows = []) => h('section', { className: 'rcn-group', key, 'aria-label': translate(headingKey) },
           h('h3', { className: 'rcn-group-title' }, translate(headingKey)),
           h('div', { className: 'rcn-card' }, [...fields.map((field) => switchRow(field)), ...extraRows]),
@@ -724,6 +894,7 @@ window.__ModuleLoader__.load({
           group('general', 'settings.general', ['enabled']),
           group('triggers', 'settings.triggers', ['notifyOnCovered', 'notifyOnMinimized', 'notifyOnTray'], [minDurationRow]),
           group('content', 'settings.content', ['showSessionName', 'showSummary'], [prefixRow]),
+          group('duration', 'settings.duration', [], [durationRow]),
           group('delivery', 'settings.delivery', ['notifyOnFailure', 'silent']),
           h('section', { className: 'rcn-group', 'aria-label': translate('settings.testing') },
             h('h3', { className: 'rcn-group-title' }, translate('settings.testing')),

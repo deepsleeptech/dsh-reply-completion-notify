@@ -23,6 +23,8 @@ export const Config = z.object({
   showSummary: z.boolean().default(true).volatile(),
   minDurationSec: z.number().default(0).volatile(),
   titlePrefix: z.string().default('').volatile(),
+  durationMode: z.union(['seconds', 'forever']).default('seconds').volatile(),
+  durationSec: z.number().default(5).volatile(),
 })
 
 /**

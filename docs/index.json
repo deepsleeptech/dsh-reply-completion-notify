@@ -16,8 +16,8 @@
         "zh": "回复完成提醒"
       },
       "description": {
-        "en": "Shows Windows notifications when replies finish in DSH Desktop. Configure the session name, reply summary, title prefix, minimum duration, silent mode, failure alerts, and test notifications.",
-        "zh": "在 DSH Desktop 中显示回复完成通知。可配置会话名、回复摘要、标题前缀、最短任务时长、静音、失败提醒和测试通知。"
+        "en": "Shows Windows notifications when replies finish in DSH Desktop. Configure the session name, reply summary, title prefix, minimum duration, notification duration (custom seconds or until clicked), silent mode, failure alerts, and test notifications.",
+        "zh": "在 DSH Desktop 中显示回复完成通知。可配置会话名、回复摘要、标题前缀、最短任务时长、通知显示时长（自定义秒数或永久显示直到点击）、静音、失败提醒和测试通知。"
       },
       "icon": "icon.svg",
       "author": "deepsleeptech",
