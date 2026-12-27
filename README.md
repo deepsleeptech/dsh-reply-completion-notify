@@ -13,6 +13,15 @@
 
 运行要求：Windows 上的 DSH Desktop，DSH 版本范围 `^0.4.0-rc.1`；当前仅在 DSH 0.4.0-rc.1 上验证。
 
+### 通过 Discover 安装（自定义插件索引）
+
+1. 在 DSH 的 **插件（Plugins）** 页面，启用实验性插件 **Custom plugin indexes**。
+2. 打开 **Discover**，点击 **Add index source**，填入：
+   `https://deepsleeptech.github.io/dsh-reply-completion-notify/index.json`
+3. 找到“回复完成提醒”，选择 `1.0.0` 并安装。
+
+该索引由本仓库的 GitHub Pages 提供。
+
 ## 行为
 
 - 只针对 Windows 桌面窗口。

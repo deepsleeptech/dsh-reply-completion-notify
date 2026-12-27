@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "title": {
+    "en": "DeepSleepTech DSH plugins",
+    "zh": "DeepSleepTech DSH 插件"
+  },
+  "description": {
+    "en": "Plugins for DeepSeek Harness Desktop.",
+    "zh": "DeepSeek Harness Desktop 的插件。"
+  },
+  "plugins": [
+    {
+      "name": "dsh-reply-completion-notify",
+      "title": {
+        "en": "Reply completion notifications",
+        "zh": "回复完成提醒"
+      },
+      "description": {
+        "en": "Shows Windows notifications when replies finish in DSH Desktop. Configure the session name, reply summary, title prefix, minimum duration, silent mode, failure alerts, and test notifications.",
+        "zh": "在 DSH Desktop 中显示回复完成通知。可配置会话名、回复摘要、标题前缀、最短任务时长、静音、失败提醒和测试通知。"
+      },
+      "icon": "icon.svg",
+      "author": "deepsleeptech",
+      "homepage": "https://github.com/deepsleeptech/dsh-reply-completion-notify#readme",
+      "repository": {
+        "url": "https://github.com/deepsleeptech/dsh-reply-completion-notify"
+      },
+      "metadata": {
+        "keywords": [
+          "deepseek-harness",
+          "dsh",
+          "dsh-plugin",
+          "windows-notification",
+          "notifications",
+          "reply",
+          "回复提醒",
+          "通知"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1798382052,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/deepsleeptech/dsh-reply-completion-notify",
+            "commit": "54400fa9dc04fe1796d4bc31664d9551f2b73c58"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        }
+      ]
+    }
+  ]
+}
