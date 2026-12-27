@@ -1,0 +1,777 @@
+window.__ModuleLoader__.load({
+  id: 'dsh-reply-completion-notify',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+
+    const NS = 'replyCompletionNotify'
+    const SETTINGS_NAMESPACE = 'reply-completion-notify'
+    const DEFAULTS = Object.freeze({
+      enabled: true,
+      notifyOnCovered: true,
+      notifyOnMinimized: true,
+      notifyOnTray: true,
+      notifyOnFailure: true,
+      silent: true,
+      showSessionName: true,
+      showSummary: true,
+      minDurationSec: 0,
+      titlePrefix: '',
+    })
+    const SETTINGS_FIELDS = Object.keys(DEFAULTS)
+
+    const DICTS = {
+      en: {
+        title: 'Reply complete',
+        failedTitle: 'Reply failed',
+        'settings.nav': 'Reply alerts',
+        'settings.title': 'Reply completion alerts',
+        'settings.description': 'Shows a Windows notification when a reply completes while the DeepSeek Harness desktop window is not in the foreground.',
+        'settings.general': 'General',
+        'settings.enabled': 'Enable reply alerts',
+        'settings.enabledHint': 'Turn off to stop all completion notifications. The test button still works.',
+        'settings.triggers': 'When to notify',
+        'settings.covered': 'Obscured or unfocused',
+        'settings.coveredHint': 'The window is visible but covered by another window or unfocused.',
+        'settings.minimized': 'Minimized to the taskbar',
+        'settings.minimizedHint': 'The window is minimized to the Windows taskbar.',
+        'settings.tray': 'Hidden in the system tray',
+        'settings.trayHint': 'The window is hidden to the system tray.',
+        'settings.delivery': 'Notification style',
+        'settings.failure': 'Notify on failure',
+        'settings.failureHint': 'Use the “Reply failed” title when the turn failed.',
+        'settings.silent': 'Silent',
+        'settings.silentHint': 'Do not play the Windows notification sound.',
+        'settings.content': 'Content and title',
+        'settings.showSessionName': 'Show session name',
+        'settings.showSessionNameHint': 'Include the session name in the notification body.',
+        'settings.showSummary': 'Show reply summary',
+        'settings.showSummaryHint': 'Show the first 30 characters of the reply; add “......” when it is longer.',
+        'settings.titlePrefix': 'Notification title prefix',
+        'settings.titlePrefixHint': 'Placed before “Reply complete” or “Reply failed”. Leave empty for no prefix.',
+        'settings.titlePrefixPlaceholder': 'e.g. DSH · ',
+        'settings.minDuration': 'Minimum task duration (seconds)',
+        'settings.minDurationHint': 'Only notify for replies that take longer than this many seconds. 0 means no limit.',
+        'settings.minDurationInvalid': 'Enter a number of seconds greater than or equal to 0.',
+        'settings.testing': 'Test',
+        'settings.testButton': 'Send test notification',
+        'settings.testHint': 'Sends a test notification now, regardless of the trigger settings above.',
+        'settings.testSent': 'Test notification sent.',
+        'settings.testFailed': 'Could not send the test notification. Check Windows notification permissions.',
+        'settings.reset': 'Restore defaults',
+        'settings.saved': 'Saved.',
+        'settings.saving': 'Saving…',
+        'settings.saveFailed': 'Could not save. Please try again.',
+        'settings.resetDone': 'Defaults restored.',
+        'settings.resetFailed': 'Could not restore defaults. Please try again.',
+        'settings.loading': 'Loading settings…',
+        'settings.unavailable': 'These settings are unavailable in this environment.',
+        'settings.readOnly': 'Settings are read-only right now.',
+        'settings.testTitle': 'Reply complete (test)',
+        'settings.testBody': 'This is a test notification from the settings page.',
+      },
+      zh: {
+        title: '回复完成',
+        failedTitle: '回复失败',
+        'settings.nav': '回复提醒',
+        'settings.title': '回复完成提醒',
+        'settings.description': '当 DeepSeek Harness 桌面窗口不在前台且一轮回复结束时，显示 Windows 系统通知。',
+        'settings.general': '通用',
+        'settings.enabled': '启用回复提醒',
+        'settings.enabledHint': '关闭后不再发送回复完成通知；测试按钮仍可使用。',
+        'settings.triggers': '触发场景',
+        'settings.covered': '被遮挡或失焦',
+        'settings.coveredHint': '窗口仍可见，但被其他窗口遮挡或失去焦点。',
+        'settings.minimized': '最小化到任务栏',
+        'settings.minimizedHint': '窗口最小化到 Windows 任务栏时提醒。',
+        'settings.tray': '隐藏到系统托盘',
+        'settings.trayHint': '窗口隐藏到系统托盘时提醒。',
+        'settings.delivery': '提醒方式',
+        'settings.failure': '回复失败时提醒',
+        'settings.failureHint': '失败时标题显示“回复失败”。',
+        'settings.silent': '静音',
+        'settings.silentHint': '不播放 Windows 通知提示音。',
+        'settings.content': '内容与标题',
+        'settings.showSessionName': '显示会话名',
+        'settings.showSessionNameHint': '在通知正文中显示会话名称。',
+        'settings.showSummary': '显示回复摘要',
+        'settings.showSummaryHint': '显示回复的前 30 个字符，超出时以“......”结尾。',
+        'settings.titlePrefix': '通知标题前缀',
+        'settings.titlePrefixHint': '显示在“回复完成 / 回复失败”前，可留空。',
+        'settings.titlePrefixPlaceholder': '例如：DSH · ',
+        'settings.minDuration': '最短任务时长（秒）',
+        'settings.minDurationHint': '只提醒耗时超过该秒数的回复；0 表示不限。',
+        'settings.minDurationInvalid': '请输入不小于 0 的秒数。',
+        'settings.testing': '测试',
+        'settings.testButton': '发送测试通知',
+        'settings.testHint': '立即发送一条测试通知，不受上面的触发场景影响。',
+        'settings.testSent': '测试通知已发送。',
+        'settings.testFailed': '无法发送测试通知，请检查 Windows 通知权限。',
+        'settings.reset': '恢复默认',
+        'settings.saved': '已保存。',
+        'settings.saving': '保存中…',
+        'settings.saveFailed': '保存失败，请重试。',
+        'settings.resetDone': '已恢复默认设置。',
+        'settings.resetFailed': '恢复默认失败，请重试。',
+        'settings.loading': '正在加载设置…',
+        'settings.unavailable': '当前环境没有提供此设置。',
+        'settings.readOnly': '当前设置为只读，暂时无法修改。',
+        'settings.testTitle': '回复完成（测试）',
+        'settings.testBody': '这是一条来自设置页的测试通知。',
+      },
+    }
+
+    const SETTINGS_CSS = `
+      .rcn-page { display: flex; flex-direction: column; gap: 24px; width: 100%; min-width: 0; padding: 8px 0; color: var(--dsw-alias-label-primary); }
+      .rcn-heading { display: flex; flex-direction: column; gap: 4px; }
+      .rcn-title { margin: 0; font-size: 18px; line-height: 28px; font-weight: 500; }
+      .rcn-description { margin: 0; font-size: 13px; line-height: 22px; color: var(--dsw-alias-label-secondary); }
+      .rcn-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+      .rcn-group-title { margin: 0; font-size: 13px; line-height: 22px; font-weight: 500; color: var(--dsw-alias-label-primary); }
+      .rcn-card { min-width: 0; padding: 0 16px; border: 0.5px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }
+      .rcn-row { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
+      .rcn-row:last-child { border-bottom: none; }
+      .rcn-row-text { flex: 1; min-width: 0; }
+      .rcn-row-label { font-size: 13px; line-height: 20px; font-weight: 500; }
+      .rcn-row-hint { margin-top: 2px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .rcn-switch { position: relative; flex: 0 0 auto; width: 38px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: var(--dsw-alias-border-l2); cursor: pointer; }
+      .rcn-switch[aria-checked="true"] { background: var(--dsw-alias-brand-primary); }
+      .rcn-thumb { display: block; width: 18px; height: 18px; margin-left: 2px; border-radius: 50%; background: var(--dsw-alias-bg-layer-1); transition: transform 120ms ease; }
+      .rcn-switch[aria-checked="true"] .rcn-thumb { transform: translateX(16px); }
+      .rcn-switch:focus-visible, .rcn-button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+      .rcn-switch:disabled, .rcn-button:disabled { opacity: 0.45; cursor: default; }
+      .rcn-input { flex: 0 0 auto; width: 200px; height: 32px; box-sizing: border-box; margin: 0; padding: 0 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; }
+      .rcn-input::placeholder { color: var(--dsw-alias-label-secondary); }
+      .rcn-number { width: 88px; text-align: right; }
+      .rcn-input:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+      .rcn-input:disabled { opacity: 0.45; cursor: default; }
+      .rcn-test-row { align-items: flex-start; }
+      .rcn-test-copy { flex: 1; min-width: 0; }
+      .rcn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+      .rcn-button { appearance: none; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); padding: 6px 12px; font: inherit; font-size: 13px; line-height: 20px; cursor: pointer; }
+      .rcn-button:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); }
+      .rcn-actions .rcn-button { flex: 0 0 auto; }
+      .rcn-message { min-height: 18px; margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .rcn-message[data-kind="success"] { color: var(--dsw-alias-state-success-primary); }
+      .rcn-message[data-kind="error"] { color: var(--dsw-alias-state-error-primary); }
+      .rcn-empty { margin: 0; font-size: 13px; line-height: 22px; color: var(--dsw-alias-label-secondary); }
+      @media (max-width: 480px) { .rcn-row { align-items: flex-start; } }
+    `
+
+    function isDesktopWindow() {
+      try {
+        return window.dshDesktop?.protocolVersion === 1
+          && location.protocol === 'dsh-app:'
+          && /Windows/i.test(navigator.userAgent)
+      } catch (_error) {
+        return false
+      }
+    }
+
+    function canNotify() {
+      return isDesktopWindow()
+        && typeof Notification !== 'undefined'
+        && typeof Notification === 'function'
+    }
+
+    function getAwayKind() {
+      if (!canNotify()) return null
+      if (document.visibilityState === 'visible') {
+        return document.hasFocus() ? null : 'covered'
+      }
+      // Taskbar-minimized Chromium windows report off-screen coordinates
+      // (about -32000, scaled by DPI); a window hidden with BrowserWindow.hide()
+      // keeps its normal bounds while document.visibilityState becomes hidden.
+      const offScreen = window.screenX <= -10000 || window.screenY <= -10000
+        || window.outerWidth <= 1 || window.outerHeight <= 1
+      return offScreen ? 'minimized' : 'tray'
+    }
+
+    function requestPermission() {
+      if (!canNotify() || Notification.permission !== 'default') return
+      try {
+        const pending = Notification.requestPermission()
+        if (pending && typeof pending.catch === 'function') pending.catch(() => {})
+      } catch (_error) {
+        // Permission failure is not actionable here; the next completion stays silent.
+      }
+    }
+
+    const SUMMARY_LENGTH = 30
+    const SUMMARY_SUFFIX = '......'
+    const REPLY_WAIT_MS = 1500
+
+    function summarizeReply(text) {
+      const normalized = String(text || '').replace(/\s+/gu, ' ').trim()
+      const chars = Array.from(normalized)
+      return chars.length > SUMMARY_LENGTH
+        ? chars.slice(0, SUMMARY_LENGTH).join('') + SUMMARY_SUFFIX
+        : normalized
+    }
+
+    function textFromAssistantMessage(event) {
+      const content = event.data?.message?.content
+      if (!Array.isArray(content)) return ''
+      return content
+        .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
+        .map((block) => block.text)
+        .join(' ')
+        .trim()
+    }
+
+    // Completion unread and the session event stream arrive independently. Only
+    // accept a final reply from the turn whose turn/end event has reached the
+    // window, so an earlier turn's text cannot be shown as this turn's summary.
+    function findFinalReply(entries, since) {
+      if (!Array.isArray(entries)) return { ready: false, text: '' }
+      let endIndex = -1
+      let endEvent = null
+      for (let index = entries.length - 1; index >= 0; index--) {
+        const entry = entries[index]
+        if (!entry || entry.type !== 'event') continue
+        const event = entry.event
+        if (!event || event.type !== 'turn/end') continue
+        endIndex = index
+        endEvent = event
+        break
+      }
+      if (endEvent === null) return { ready: false, text: '' }
+      if (typeof since === 'number' && Number.isFinite(since) && endEvent.time < since) {
+        return { ready: false, text: '' }
+      }
+      for (let index = endIndex - 1; index >= 0; index--) {
+        const entry = entries[index]
+        if (!entry || entry.type !== 'event') continue
+        const event = entry.event
+        if (!event) continue
+        if (event.type === 'turn/end') break
+        if (event.type !== 'assistant/message') continue
+        const text = textFromAssistantMessage(event)
+        if (text) return { ready: true, text }
+      }
+      return { ready: true, text: '' }
+    }
+
+    function waitForFinalReply(source, since) {
+      return new Promise((resolve) => {
+        let settled = false
+        let timer = null
+        let unsubscribe = () => {}
+        const finish = (text) => {
+          if (settled) return
+          settled = true
+          try { unsubscribe() } catch (_error) {}
+          if (timer !== null) clearTimeout(timer)
+          resolve(text)
+        }
+        const check = () => {
+          const result = findFinalReply(source.getSnapshot().entries, since)
+          if (result.ready) finish(result.text)
+        }
+        try {
+          unsubscribe = source.subscribe(check)
+        } catch (_error) {
+          finish('')
+          return
+        }
+        timer = setTimeout(() => finish(''), REPLY_WAIT_MS)
+        check()
+      })
+    }
+
+    function createNotifier(translate, openSession, getSettings, readLatestReply) {
+      const alive = new Set()
+
+      function present(title, body, sessionId, silent) {
+        if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false
+        try {
+          const options = { silent }
+          if (body) options.body = body
+          const notification = new Notification(title, options)
+          alive.add(notification)
+          const forget = () => { alive.delete(notification) }
+          let handled = false
+          const onClick = () => {
+            if (handled) return
+            handled = true
+            // Start dismissal before the session switch and wake-up work so
+            // Windows can begin the toast's exit animation immediately.
+            try { notification.close() } catch (_error) {}
+            forget()
+            try { window.focus() } catch (_error) {}
+            if (sessionId !== null) {
+              try {
+                openSession(sessionId)
+              } catch (error) {
+                console.warn('[reply-completion-notify] could not open session', error)
+              }
+              // The page cannot restore a minimized BrowserWindow by itself.
+              // Navigating a hidden iframe to DSH's registered protocol asks the
+              // OS to start DSH; its single-instance handler then shows and
+              // focuses the primary window.
+              try {
+                const frame = document.createElement('iframe')
+                frame.style.display = 'none'
+                frame.src = 'dsh://open'
+                document.body.appendChild(frame)
+                setTimeout(() => frame.remove(), 1500)
+              } catch (_error) {}
+            }
+          }
+          notification.onclick = onClick
+          notification.addEventListener('click', onClick)
+          notification.onclose = forget
+          notification.onerror = forget
+          return true
+        } catch (error) {
+          console.warn('[reply-completion-notify] could not show notification', error)
+          return false
+        }
+      }
+
+      function prefixTitle(settings, content) {
+        return (typeof settings.titlePrefix === 'string' ? settings.titlePrefix : '') + content
+      }
+
+      async function notify(sessionId, sessionTitle, failed, startedAt) {
+        try {
+          const settings = getSettings()
+          const minimumSec = Number(settings.minDurationSec)
+          if (Number.isFinite(minimumSec) && minimumSec > 0) {
+            if (startedAt === null || startedAt === undefined) return false
+            if (Date.now() - startedAt <= minimumSec * 1000) return false
+          }
+          if (settings.enabled === false) return false
+          const kind = getAwayKind()
+          if (kind === null) return false
+          if (kind === 'covered' && settings.notifyOnCovered === false) return false
+          if (kind === 'minimized' && settings.notifyOnMinimized === false) return false
+          if (kind === 'tray' && settings.notifyOnTray === false) return false
+          if (failed && settings.notifyOnFailure === false) return false
+
+          let summary = ''
+          if (!failed && settings.showSummary !== false) {
+            try {
+              summary = summarizeReply(await readLatestReply(sessionId, startedAt))
+            } catch (error) {
+              console.warn('[reply-completion-notify] could not read reply summary', error)
+            }
+          }
+
+          const lines = []
+          if (settings.showSessionName !== false) lines.push(sessionTitle)
+          if (summary) lines.push(summary)
+          return present(
+            prefixTitle(settings, translate(failed ? 'failedTitle' : 'title')),
+            lines.join('\n'),
+            sessionId,
+            settings.silent !== false,
+          )
+        } catch (error) {
+          console.warn('[reply-completion-notify] could not deliver notification', error)
+          return false
+        }
+      }
+
+      async function test() {
+        if (!canNotify()) return false
+        if (Notification.permission === 'default') {
+          try { await Notification.requestPermission() } catch (_error) { return false }
+        }
+        if (Notification.permission !== 'granted') return false
+        const settings = getSettings()
+        return present(
+          prefixTitle(settings, translate('settings.testTitle')),
+          translate('settings.testBody'),
+          null,
+          settings.silent !== false,
+        )
+      }
+
+      return { notify, test }
+    }
+
+    function makeObserver(notify) {
+      return function ReplyCompletionNotifier(props) {
+        const statuses = props.useSessionStatus((snapshot) => snapshot)
+        const sessions = props.useSessions((state) => state.byId)
+        const previous = React.useRef(null)
+        const armed = React.useRef(new Set())
+        const notified = React.useRef(new Set())
+        const startedAt = React.useRef(new Map())
+
+        React.useEffect(() => {
+          const before = previous.current
+          previous.current = statuses
+          const armedNow = armed.current
+          const alreadyNotified = notified.current
+
+          if (before === null) {
+            for (const [sessionId, status] of statuses) {
+              if (status.running === true) {
+                armedNow.add(sessionId)
+                startedAt.current.set(sessionId, Date.now())
+              }
+              if (status.completionUnread === true) alreadyNotified.add(sessionId)
+            }
+            return
+          }
+          if (before === statuses) return
+
+          for (const [sessionId, status] of statuses) {
+            const old = before.get(sessionId)
+            if (old === undefined) {
+              if (status.running === true) {
+                armedNow.add(sessionId)
+                startedAt.current.set(sessionId, Date.now())
+              }
+              if (status.completionUnread === true) alreadyNotified.add(sessionId)
+              continue
+            }
+
+            if (old.running !== true && status.running === true) {
+              armedNow.add(sessionId)
+              alreadyNotified.delete(sessionId)
+              startedAt.current.set(sessionId, Date.now())
+            }
+            if (status.completionUnread !== true) alreadyNotified.delete(sessionId)
+
+            const finished = old.running === true
+              && status.running === false
+              && status.completionUnread === true
+            const newlyUnread = old.completionUnread === false
+              && status.completionUnread === true
+            if (!finished && !newlyUnread) continue
+
+            const eligible = armedNow.has(sessionId) && !alreadyNotified.has(sessionId)
+            armedNow.delete(sessionId)
+            alreadyNotified.add(sessionId)
+            const started = startedAt.current.get(sessionId) ?? null
+            startedAt.current.delete(sessionId)
+            if (!eligible) continue
+
+            const title = sessions[sessionId]?.displayTitle || sessionId
+            void notify(sessionId, title, status.completionFailed === true, started)
+          }
+
+          for (const sessionId of [...armedNow]) {
+            if (!statuses.has(sessionId)) armedNow.delete(sessionId)
+          }
+          for (const sessionId of [...alreadyNotified]) {
+            if (!statuses.has(sessionId)) alreadyNotified.delete(sessionId)
+          }
+          for (const sessionId of [...startedAt.current.keys()]) {
+            if (!statuses.has(sessionId)) startedAt.current.delete(sessionId)
+          }
+        }, [statuses, sessions])
+
+        return null
+      }
+    }
+
+    function useFormSnapshot(form) {
+      const [snapshot, setSnapshot] = React.useState(() => form.getSnapshot())
+      React.useEffect(() => {
+        const sync = () => setSnapshot(form.getSnapshot())
+        sync()
+        return form.subscribe(sync)
+      }, [form])
+      return snapshot
+    }
+
+    function makeSettingsPage(form, translate, testNotification) {
+      return function ReplyCompletionSettings() {
+        const snapshot = useFormSnapshot(form)
+        const [busy, setBusy] = React.useState(null)
+        const [notice, setNotice] = React.useState(null)
+        const timer = React.useRef(null)
+
+        React.useEffect(() => () => {
+          if (timer.current !== null) clearTimeout(timer.current)
+        }, [])
+
+        const flash = (text, kind = 'success') => {
+          setNotice({ text, kind })
+          if (timer.current !== null) clearTimeout(timer.current)
+          timer.current = setTimeout(() => {
+            timer.current = null
+            setNotice(null)
+          }, 2400)
+        }
+
+        const values = { ...DEFAULTS, ...(snapshot.value || {}) }
+        const writable = snapshot.status === 'ready' && snapshot.writable === true
+        const [prefixDraft, setPrefixDraft] = React.useState(() => (
+          typeof values.titlePrefix === 'string' ? values.titlePrefix : ''
+        ))
+        const [minDurationDraft, setMinDurationDraft] = React.useState(() => (
+          String(Number.isFinite(Number(values.minDurationSec)) ? Number(values.minDurationSec) : 0)
+        ))
+
+        React.useEffect(() => {
+          setPrefixDraft(typeof values.titlePrefix === 'string' ? values.titlePrefix : '')
+          setMinDurationDraft(String(Number.isFinite(Number(values.minDurationSec)) ? Number(values.minDurationSec) : 0))
+        }, [snapshot.revision])
+
+        const change = async (field, value) => {
+          if (!writable) return
+          setBusy(field)
+          setNotice(null)
+          try {
+            const ok = await form.set(field, value)
+            if (ok) flash(translate('settings.saved'))
+            else flash(translate('settings.saveFailed'), 'error')
+          } catch (error) {
+            console.warn('[reply-completion-notify] could not save setting', error)
+            flash(translate('settings.saveFailed'), 'error')
+          } finally {
+            setBusy(null)
+          }
+        }
+
+        const restoreDefaults = async () => {
+          if (!writable) return
+          setBusy('reset')
+          setNotice(null)
+          try {
+            const ok = await form.mutate(SETTINGS_FIELDS.map((field) => ({ op: 'unset', path: [field] })))
+            if (ok) flash(translate('settings.resetDone'))
+            else flash(translate('settings.resetFailed'), 'error')
+          } catch (error) {
+            console.warn('[reply-completion-notify] could not restore settings', error)
+            flash(translate('settings.resetFailed'), 'error')
+          } finally {
+            setBusy(null)
+          }
+        }
+
+        const sendTest = async () => {
+          setBusy('test')
+          setNotice(null)
+          try {
+            const ok = await testNotification()
+            flash(translate(ok ? 'settings.testSent' : 'settings.testFailed'), ok ? 'success' : 'error')
+          } catch (error) {
+            console.warn('[reply-completion-notify] could not send test notification', error)
+            flash(translate('settings.testFailed'), 'error')
+          } finally {
+            setBusy(null)
+          }
+        }
+
+        const savePrefix = () => {
+          const saved = typeof values.titlePrefix === 'string' ? values.titlePrefix : ''
+          if (prefixDraft === saved) return
+          void change('titlePrefix', prefixDraft)
+        }
+
+        const saveMinDuration = () => {
+          const saved = Number.isFinite(Number(values.minDurationSec)) ? Number(values.minDurationSec) : 0
+          const raw = minDurationDraft.trim()
+          const parsed = Number(raw)
+          if (raw === '' || !Number.isFinite(parsed) || parsed < 0) {
+            setMinDurationDraft(String(saved))
+            flash(translate('settings.minDurationInvalid'), 'error')
+            return
+          }
+          const next = Math.round(parsed * 10) / 10
+          if (next === saved) {
+            setMinDurationDraft(String(saved))
+            return
+          }
+          void change('minDurationSec', next)
+        }
+
+        const heading = h('div', { className: 'rcn-heading', key: 'heading' },
+          h('h2', { className: 'rcn-title' }, translate('settings.title')),
+          h('p', { className: 'rcn-description' }, translate('settings.description')),
+        )
+
+        if (snapshot.status === 'loading') {
+          return h('div', { className: 'rcn-page' },
+            h('style', null, SETTINGS_CSS),
+            heading,
+            h('p', { className: 'rcn-empty' }, translate('settings.loading')),
+          )
+        }
+
+        if (snapshot.status === 'unavailable') {
+          return h('div', { className: 'rcn-page' },
+            h('style', null, SETTINGS_CSS),
+            heading,
+            h('p', { className: 'rcn-empty' }, translate('settings.unavailable')),
+          )
+        }
+
+        const switchRow = (field) => {
+          const checked = values[field] !== false
+          const labelKeys = {
+            notifyOnCovered: 'settings.covered',
+            notifyOnMinimized: 'settings.minimized',
+            notifyOnTray: 'settings.tray',
+            notifyOnFailure: 'settings.failure',
+          }
+          const labelKey = labelKeys[field] || `settings.${field}`
+          const label = translate(labelKey)
+          const hintKey = `${labelKey}Hint`
+          return h('div', { className: 'rcn-row', key: field },
+            h('div', { className: 'rcn-row-text' },
+              h('div', { className: 'rcn-row-label' }, label),
+              h('div', { className: 'rcn-row-hint', id: `rcn-hint-${field}` }, translate(hintKey)),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'rcn-switch',
+              role: 'switch',
+              'aria-checked': checked,
+              'aria-label': label,
+              'aria-describedby': `rcn-hint-${field}`,
+              disabled: !writable,
+              onClick: () => { void change(field, !checked) },
+            }, h('span', { className: 'rcn-thumb', 'aria-hidden': true })),
+          )
+        }
+
+        const minDurationRow = h('div', { className: 'rcn-row', key: 'minDurationSec' },
+          h('div', { className: 'rcn-row-text' },
+            h('div', { className: 'rcn-row-label' }, translate('settings.minDuration')),
+            h('div', { className: 'rcn-row-hint', id: 'rcn-hint-minDurationSec' }, translate('settings.minDurationHint')),
+          ),
+          h('input', {
+            type: 'number',
+            min: 0,
+            step: 1,
+            inputMode: 'numeric',
+            className: 'rcn-input rcn-number',
+            'aria-label': translate('settings.minDuration'),
+            'aria-describedby': 'rcn-hint-minDurationSec',
+            value: minDurationDraft,
+            disabled: !writable,
+            onChange: (event) => setMinDurationDraft(event.target.value),
+            onBlur: saveMinDuration,
+            onKeyDown: (event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                event.currentTarget.blur()
+              }
+            },
+          }),
+        )
+
+        const prefixRow = h('div', { className: 'rcn-row', key: 'titlePrefix' },
+          h('div', { className: 'rcn-row-text' },
+            h('div', { className: 'rcn-row-label' }, translate('settings.titlePrefix')),
+            h('div', { className: 'rcn-row-hint', id: 'rcn-hint-titlePrefix' }, translate('settings.titlePrefixHint')),
+          ),
+          h('input', {
+            type: 'text',
+            className: 'rcn-input rcn-prefix',
+            placeholder: translate('settings.titlePrefixPlaceholder'),
+            'aria-label': translate('settings.titlePrefix'),
+            'aria-describedby': 'rcn-hint-titlePrefix',
+            value: prefixDraft,
+            disabled: !writable,
+            onChange: (event) => setPrefixDraft(event.target.value),
+            onBlur: savePrefix,
+            onKeyDown: (event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                event.currentTarget.blur()
+              }
+            },
+          }),
+        )
+
+        const group = (key, headingKey, fields, extraRows = []) => h('section', { className: 'rcn-group', key, 'aria-label': translate(headingKey) },
+          h('h3', { className: 'rcn-group-title' }, translate(headingKey)),
+          h('div', { className: 'rcn-card' }, [...fields.map((field) => switchRow(field)), ...extraRows]),
+        )
+
+        const testRow = h('div', { className: 'rcn-row rcn-test-row', key: 'test' },
+          h('div', { className: 'rcn-test-copy' },
+            h('div', { className: 'rcn-row-hint' }, translate('settings.testHint')),
+          ),
+          h('div', { className: 'rcn-actions' },
+            h('button', {
+              type: 'button',
+              className: 'rcn-button',
+              onClick: () => { void sendTest() },
+            }, translate('settings.testButton')),
+          ),
+        )
+
+        const footer = h('div', { className: 'rcn-group', key: 'footer' },
+          h('div', { className: 'rcn-actions' },
+            h('button', {
+              type: 'button',
+              className: 'rcn-button',
+              disabled: !writable,
+              onClick: () => { void restoreDefaults() },
+            }, translate('settings.reset')),
+            h('p', {
+              className: 'rcn-message',
+              role: 'status',
+              'aria-live': 'polite',
+              ...(notice ? { 'data-kind': notice.kind } : {}),
+            }, notice ? notice.text : busy && busy !== 'test' && busy !== 'reset' ? translate('settings.saving') : ''),
+          ),
+          !writable ? h('p', { className: 'rcn-empty' }, translate('settings.readOnly')) : null,
+        )
+
+        return h('div', { className: 'rcn-page' },
+          h('style', null, SETTINGS_CSS),
+          heading,
+          group('general', 'settings.general', ['enabled']),
+          group('triggers', 'settings.triggers', ['notifyOnCovered', 'notifyOnMinimized', 'notifyOnTray'], [minDurationRow]),
+          group('content', 'settings.content', ['showSessionName', 'showSummary'], [prefixRow]),
+          group('delivery', 'settings.delivery', ['notifyOnFailure', 'silent']),
+          h('section', { className: 'rcn-group', 'aria-label': translate('settings.testing') },
+            h('h3', { className: 'rcn-group-title' }, translate('settings.testing')),
+            h('div', { className: 'rcn-card' }, testRow),
+          ),
+          footer,
+        )
+      }
+    }
+
+    return {
+      inject: ['slots', 'locale', 'uiSession:sessionStatus', 'uiWorkspace', 'configForms', 'sessions'],
+      apply(ctx) {
+        ctx.effect(
+          () => ctx.locale.register(NS, DICTS),
+          'reply-completion-notify: locale',
+        )
+        const translate = ctx.locale.bind(NS)
+        const form = ctx.configForms.get(SETTINGS_NAMESPACE)
+        const getSettings = () => ({ ...DEFAULTS, ...(form.getSnapshot().value || {}) })
+        const openSession = (sessionId) => ctx.uiWorkspace.openSession(sessionId)
+        const readLatestReply = (sessionId, since) => ctx.sessions.using(
+          sessionId,
+          { source: 'reply-completion-notify', connection: true },
+          (reference) => waitForFinalReply(reference.binding.eventSource, since),
+        )
+        const notifier = createNotifier(translate, openSession, getSettings, readLatestReply)
+        const ReplyCompletionNotifier = makeObserver(notifier.notify)
+        const ReplyCompletionSettings = makeSettingsPage(form, translate, notifier.test)
+        requestPermission()
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register(
+          {
+            name: 'shell.overlay',
+            id: 'reply-completion-notify',
+            order: 900,
+          },
+          ReplyCompletionNotifier,
+        ))
+        ctx.slots.inject('settings.section', () => ctx.slots.register(
+          {
+            name: 'settings.section',
+            id: 'reply-completion-notify',
+            order: 30,
+            label: () => translate('settings.nav'),
+          },
+          ReplyCompletionSettings,
+        ))
+      },
+    }
+  },
+})

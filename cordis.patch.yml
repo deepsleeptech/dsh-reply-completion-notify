@@ -1,0 +1,3 @@
+- insert:
+    - id: reply-completion-notify
+      name: 'dsh-reply-completion-notify'
