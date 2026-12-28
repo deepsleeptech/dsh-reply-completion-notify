@@ -7,13 +7,20 @@ window.__ModuleLoader__.load({
     const NS = 'replyCompletionNotify'
     const SETTINGS_NAMESPACE = 'reply-completion-notify'
     const DEFAULT_DURATION_SEC = 5
+    const MAX_SOUND_BYTES = 2 * 1024 * 1024
+    const SOUND_ACCEPT = '.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/m4a'
+    const SOUND_DB_NAME = 'dsh-reply-completion-notify'
+    const SOUND_STORE_NAME = 'sounds'
+    const SOUND_KEY = 'custom'
     const DEFAULTS = Object.freeze({
       enabled: true,
       notifyOnCovered: true,
       notifyOnMinimized: true,
       notifyOnTray: true,
       notifyOnFailure: true,
+      // Legacy mute switch, kept so pre-1.2 preferences can be migrated.
       silent: true,
+      soundMode: 'silent',
       showSessionName: true,
       showSummary: true,
       minDurationSec: 0,
@@ -43,8 +50,23 @@ window.__ModuleLoader__.load({
         'settings.delivery': 'Notification style',
         'settings.failure': 'Notify on failure',
         'settings.failureHint': 'Use the “Reply failed” title when the turn failed.',
-        'settings.silent': 'Silent',
-        'settings.silentHint': 'Do not play the Windows notification sound.',
+        'settings.sound': 'Notification sound',
+        'settings.soundHint': 'Sound played when a notification appears. Custom audio stays on this computer and supports MP3, WAV, or M4A up to 2 MB.',
+        'settings.soundSilent': 'Silent',
+        'settings.soundSystem': 'System sound',
+        'settings.soundCustom': 'Custom audio',
+        'settings.soundNone': 'No custom audio imported.',
+        'settings.soundImport': 'Import audio',
+        'settings.soundReplace': 'Replace audio',
+        'settings.soundPreview': 'Preview',
+        'settings.soundDelete': 'Delete',
+        'settings.soundImported': 'Custom notification sound imported.',
+        'settings.soundDeleted': 'Custom notification sound deleted.',
+        'settings.soundUnsupported': 'Choose an MP3, WAV, or M4A audio file.',
+        'settings.soundTooLarge': 'The audio file must be 2 MB or smaller.',
+        'settings.soundUnplayable': 'This audio file cannot be played. Choose another file.',
+        'settings.soundStorageFailed': 'Could not save or remove the audio on this computer. Please try again.',
+        'settings.soundPlayFailed': 'Could not play the audio.',
         'settings.content': 'Content and title',
         'settings.showSessionName': 'Show session name',
         'settings.showSessionNameHint': 'Include the session name in the notification body.',
@@ -100,8 +122,23 @@ window.__ModuleLoader__.load({
         'settings.delivery': '提醒方式',
         'settings.failure': '回复失败时提醒',
         'settings.failureHint': '失败时标题显示“回复失败”。',
-        'settings.silent': '静音',
-        'settings.silentHint': '不播放 Windows 通知提示音。',
+        'settings.sound': '提示音',
+        'settings.soundHint': '通知出现时播放的声音。自定义音频只保存在本机，支持 MP3、WAV 或 M4A，最大 2 MB。',
+        'settings.soundSilent': '静音',
+        'settings.soundSystem': '系统提示音',
+        'settings.soundCustom': '自定义音频',
+        'settings.soundNone': '尚未导入自定义音频。',
+        'settings.soundImport': '导入音频',
+        'settings.soundReplace': '替换音频',
+        'settings.soundPreview': '试听',
+        'settings.soundDelete': '删除',
+        'settings.soundImported': '已导入自定义提示音。',
+        'settings.soundDeleted': '已删除自定义提示音。',
+        'settings.soundUnsupported': '请选择 MP3、WAV 或 M4A 音频文件。',
+        'settings.soundTooLarge': '音频文件不能超过 2 MB。',
+        'settings.soundUnplayable': '无法播放这个音频文件，请换一个。',
+        'settings.soundStorageFailed': '无法在本机保存或删除音频，请重试。',
+        'settings.soundPlayFailed': '无法播放音频。',
         'settings.content': '内容与标题',
         'settings.showSessionName': '显示会话名',
         'settings.showSessionNameHint': '在通知正文中显示会话名称。',
@@ -177,6 +214,15 @@ window.__ModuleLoader__.load({
       .rcn-duration-input { display: flex; align-items: center; gap: 8px; margin: -4px 0 0 24px; }
       .rcn-duration-number { width: 100px; }
       .rcn-duration-unit { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+      .rcn-sound-row { align-items: stretch; }
+      .rcn-sound-group { display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; }
+      .rcn-sound-options { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+      .rcn-sound-option { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); cursor: pointer; }
+      .rcn-sound-option .rcn-radio { margin: 0; }
+      .rcn-sound-custom { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+      .rcn-sound-file { min-width: 0; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+      .rcn-sound-file-empty { color: var(--dsw-alias-label-secondary); }
+      .rcn-sound-actions { gap: 8px; }
       .rcn-test-row { align-items: flex-start; }
       .rcn-test-copy { flex: 1; min-width: 0; }
       .rcn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -244,6 +290,250 @@ window.__ModuleLoader__.load({
     function resolveDuration(settings) {
       if (settings.durationMode === 'forever') return { mode: 'forever' }
       return { mode: 'seconds', ms: normalizeDurationSec(settings.durationSec) * 1000 }
+    }
+
+    function normalizeSoundMode(value) {
+      return value === 'silent' || value === 'system' || value === 'custom' ? value : null
+    }
+
+    function effectiveSoundMode(snapshot, values) {
+      const user = snapshot && snapshot.user && typeof snapshot.user === 'object' ? snapshot.user : {}
+      const userMode = normalizeSoundMode(user.soundMode)
+      if (userMode !== null) return userMode
+      if (user.silent === false) return 'system'
+      const resolvedMode = normalizeSoundMode(values && values.soundMode)
+      if (resolvedMode !== null && resolvedMode !== 'silent') return resolvedMode
+      const base = snapshot && snapshot.base && typeof snapshot.base === 'object' ? snapshot.base : {}
+      if (base.silent === false && user.silent !== true) return 'system'
+      return resolvedMode || 'silent'
+    }
+
+    function isSupportedSoundFile(file) {
+      if (!file) return false
+      if (!/\.(?:mp3|wav|m4a)$/i.test(String(file.name || ''))) return false
+      const type = String(file.type || '').toLowerCase().split(';')[0].trim()
+      if (type === '') return true
+      return type === 'audio/mpeg' || type === 'audio/mp3'
+        || type === 'audio/wav' || type === 'audio/x-wav' || type === 'audio/wave'
+        || type === 'audio/mp4' || type === 'audio/m4a' || type === 'audio/x-m4a'
+    }
+
+    function formatBytes(bytes) {
+      const value = Number(bytes)
+      if (!Number.isFinite(value) || value < 0) return ''
+      if (value < 1024) return `${Math.round(value)} B`
+      if (value < 1024 * 1024) return `${(value / 1024).toFixed(value < 10240 ? 1 : 0)} KB`
+      return `${(value / (1024 * 1024)).toFixed(1)} MB`
+    }
+
+    let soundDbPromise = null
+
+    function openSoundDb() {
+      if (soundDbPromise !== null) return soundDbPromise
+      soundDbPromise = new Promise((resolve, reject) => {
+        if (typeof indexedDB === 'undefined') {
+          reject(new Error('IndexedDB is unavailable'))
+          return
+        }
+        let request
+        try {
+          request = indexedDB.open(SOUND_DB_NAME, 1)
+        } catch (error) {
+          reject(error)
+          return
+        }
+        request.onupgradeneeded = () => {
+          const db = request.result
+          if (!db.objectStoreNames.contains(SOUND_STORE_NAME)) db.createObjectStore(SOUND_STORE_NAME)
+        }
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error || new Error('Could not open the audio store'))
+        request.onblocked = () => reject(new Error('The audio store is blocked'))
+      }).catch((error) => {
+        soundDbPromise = null
+        throw error
+      })
+      return soundDbPromise
+    }
+
+    function readCustomSound() {
+      return openSoundDb().then((db) => new Promise((resolve, reject) => {
+        const tx = db.transaction(SOUND_STORE_NAME, 'readonly')
+        const request = tx.objectStore(SOUND_STORE_NAME).get(SOUND_KEY)
+        request.onsuccess = () => {
+          const record = request.result
+          resolve(record && record.blob ? record : null)
+        }
+        request.onerror = () => reject(request.error || new Error('Could not read the custom sound'))
+        tx.onerror = () => reject(tx.error || new Error('Could not read the custom sound'))
+        tx.onabort = () => reject(tx.error || new Error('Could not read the custom sound'))
+      }))
+    }
+
+    function writeCustomSound(record) {
+      return openSoundDb().then((db) => new Promise((resolve, reject) => {
+        const tx = db.transaction(SOUND_STORE_NAME, 'readwrite')
+        const request = tx.objectStore(SOUND_STORE_NAME).put(record, SOUND_KEY)
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error || request.error || new Error('Could not save the custom sound'))
+        tx.onabort = () => reject(tx.error || new Error('Could not save the custom sound'))
+      }))
+    }
+
+    function deleteCustomSound() {
+      return openSoundDb().then((db) => new Promise((resolve, reject) => {
+        const tx = db.transaction(SOUND_STORE_NAME, 'readwrite')
+        tx.objectStore(SOUND_STORE_NAME).delete(SOUND_KEY)
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error || new Error('Could not delete the custom sound'))
+        tx.onabort = () => reject(tx.error || new Error('Could not delete the custom sound'))
+      }))
+    }
+
+    function checkPlayableSound(blob) {
+      return new Promise((resolve) => {
+        if (typeof Audio === 'undefined' || typeof URL === 'undefined'
+          || typeof URL.createObjectURL !== 'function') {
+          resolve(false)
+          return
+        }
+        let url
+        try {
+          url = URL.createObjectURL(blob)
+        } catch (_error) {
+          resolve(false)
+          return
+        }
+        let audio
+        try {
+          audio = new Audio()
+        } catch (_error) {
+          try { URL.revokeObjectURL(url) } catch (_ignored) {}
+          resolve(false)
+          return
+        }
+        let settled = false
+        let timer = null
+        const finish = (ok) => {
+          if (settled) return
+          settled = true
+          if (timer !== null) clearTimeout(timer)
+          try { audio.removeEventListener('loadedmetadata', onLoaded) } catch (_error) {}
+          try { audio.removeEventListener('error', onError) } catch (_error) {}
+          try { audio.pause() } catch (_error) {}
+          try { URL.revokeObjectURL(url) } catch (_error) {}
+          resolve(ok)
+        }
+        const onLoaded = () => finish(true)
+        const onError = () => finish(false)
+        audio.addEventListener('loadedmetadata', onLoaded, { once: true })
+        audio.addEventListener('error', onError, { once: true })
+        timer = setTimeout(() => finish(false), 5000)
+        try {
+          audio.preload = 'metadata'
+          audio.src = url
+          if (typeof audio.load === 'function') audio.load()
+        } catch (_error) {
+          finish(false)
+        }
+      })
+    }
+
+    let currentSoundAudio = null
+    let currentSoundUrl = null
+    let soundRequest = 0
+
+    function stopCurrentSound() {
+      const audio = currentSoundAudio
+      currentSoundAudio = null
+      if (audio !== null) {
+        try { audio.pause() } catch (_error) {}
+      }
+      const url = currentSoundUrl
+      currentSoundUrl = null
+      if (url !== null) {
+        try { URL.revokeObjectURL(url) } catch (_error) {}
+      }
+    }
+
+    function startCustomSound(record) {
+      return new Promise((resolve) => {
+        if (!record || !record.blob || typeof Audio === 'undefined'
+          || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+          resolve(false)
+          return
+        }
+        let url
+        try {
+          url = URL.createObjectURL(record.blob)
+        } catch (_error) {
+          resolve(false)
+          return
+        }
+        let audio
+        try {
+          audio = new Audio(url)
+        } catch (_error) {
+          try { URL.revokeObjectURL(url) } catch (_ignored) {}
+          resolve(false)
+          return
+        }
+        currentSoundAudio = audio
+        currentSoundUrl = url
+        let settled = false
+        const settle = (ok) => {
+          if (settled) return
+          settled = true
+          resolve(ok)
+        }
+        const release = () => {
+          if (currentSoundAudio !== audio) return
+          currentSoundAudio = null
+          if (currentSoundUrl === url) {
+            currentSoundUrl = null
+            try { URL.revokeObjectURL(url) } catch (_ignored) {}
+          }
+        }
+        audio.addEventListener('ended', release, { once: true })
+        audio.addEventListener('error', () => {
+          release()
+          settle(false)
+        }, { once: true })
+        try {
+          const pending = audio.play()
+          if (pending && typeof pending.then === 'function') {
+            pending.then(() => settle(true), () => {
+              release()
+              settle(false)
+            })
+          } else {
+            settle(true)
+          }
+        } catch (_error) {
+          release()
+          settle(false)
+        }
+      })
+    }
+
+    async function playCustomSoundRecord(record) {
+      soundRequest += 1
+      stopCurrentSound()
+      return startCustomSound(record)
+    }
+
+    async function playLatestCustomSound() {
+      const request = ++soundRequest
+      stopCurrentSound()
+      let record
+      try {
+        record = await readCustomSound()
+      } catch (error) {
+        console.warn('[reply-completion-notify] could not read the custom sound', error)
+        return false
+      }
+      if (request !== soundRequest) return false
+      return startCustomSound(record)
     }
 
     function summarizeReply(text) {
@@ -327,10 +617,12 @@ window.__ModuleLoader__.load({
     function createNotifier(translate, openSession, getSettings, readLatestReply) {
       const alive = new Set()
 
-      function present(title, body, sessionId, silent, duration) {
+      function present(title, body, sessionId, soundMode, duration) {
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false
         try {
-          const options = { silent }
+          // Custom mode suppresses the system sound and plays the local audio
+          // itself; silent mode suppresses both; system mode keeps the OS sound.
+          const options = { silent: soundMode !== 'system' }
           if (body) options.body = body
           // Keep the system from hiding the toast before the configured duration.
           // Custom mode closes it on its own timer; forever mode leaves dismissal
@@ -381,6 +673,12 @@ window.__ModuleLoader__.load({
           notification.addEventListener('click', onClick)
           notification.onclose = forget
           notification.onerror = forget
+
+          if (soundMode === 'custom') {
+            void playLatestCustomSound().catch((error) => {
+              console.warn('[reply-completion-notify] could not play custom sound', error)
+            })
+          }
 
           let remainingMs = duration && duration.mode === 'seconds' ? duration.ms : 0
           if (remainingMs > 0) {
@@ -443,7 +741,7 @@ window.__ModuleLoader__.load({
             prefixTitle(settings, translate(failed ? 'failedTitle' : 'title')),
             lines.join('\n'),
             sessionId,
-            settings.silent !== false,
+            settings.soundMode,
             resolveDuration(settings),
           )
         } catch (error) {
@@ -463,7 +761,7 @@ window.__ModuleLoader__.load({
           prefixTitle(settings, translate('settings.testTitle')),
           translate('settings.testBody'),
           null,
-          settings.silent !== false,
+          settings.soundMode,
           resolveDuration(settings),
         )
       }
@@ -580,6 +878,7 @@ window.__ModuleLoader__.load({
         }
 
         const values = { ...DEFAULTS, ...(snapshot.value || {}) }
+        const soundMode = effectiveSoundMode(snapshot, values)
         const writable = snapshot.status === 'ready' && snapshot.writable === true
         const [prefixDraft, setPrefixDraft] = React.useState(() => (
           typeof values.titlePrefix === 'string' ? values.titlePrefix : ''
@@ -590,6 +889,9 @@ window.__ModuleLoader__.load({
         const [durationDraft, setDurationDraft] = React.useState(() => (
           String(normalizeDurationSec(values.durationSec))
         ))
+        const [customAudio, setCustomAudio] = React.useState(null)
+        const [soundBusy, setSoundBusy] = React.useState(null)
+        const soundFileInput = React.useRef(null)
 
         React.useEffect(() => {
           setPrefixDraft(typeof values.titlePrefix === 'string' ? values.titlePrefix : '')
@@ -597,17 +899,29 @@ window.__ModuleLoader__.load({
           setDurationDraft(String(normalizeDurationSec(values.durationSec)))
         }, [snapshot.revision])
 
+        React.useEffect(() => {
+          let cancelled = false
+          readCustomSound().then((record) => {
+            if (!cancelled) setCustomAudio(record)
+          }).catch((error) => {
+            if (!cancelled) console.warn('[reply-completion-notify] could not load custom sound', error)
+          })
+          return () => { cancelled = true }
+        }, [])
+
         const change = async (field, value) => {
-          if (!writable) return
+          if (!writable) return false
           setBusy(field)
           setNotice(null)
           try {
             const ok = await form.set(field, value)
             if (ok) flash(translate('settings.saved'))
             else flash(translate('settings.saveFailed'), 'error')
+            return ok
           } catch (error) {
             console.warn('[reply-completion-notify] could not save setting', error)
             flash(translate('settings.saveFailed'), 'error')
+            return false
           } finally {
             setBusy(null)
           }
@@ -681,6 +995,83 @@ window.__ModuleLoader__.load({
             return
           }
           void change('durationSec', parsed)
+        }
+
+        const importSound = async (event) => {
+          const input = event.currentTarget
+          const file = input.files && input.files[0]
+          input.value = ''
+          if (!file || !writable || soundBusy !== null) return
+          setSoundBusy('import')
+          setNotice(null)
+          try {
+            if (!isSupportedSoundFile(file)) {
+              flash(translate('settings.soundUnsupported'), 'error')
+              return
+            }
+            if (file.size > MAX_SOUND_BYTES) {
+              flash(translate('settings.soundTooLarge'), 'error')
+              return
+            }
+            if (!(await checkPlayableSound(file))) {
+              flash(translate('settings.soundUnplayable'), 'error')
+              return
+            }
+            const record = {
+              blob: file,
+              name: String(file.name || 'audio'),
+              type: String(file.type || ''),
+              size: file.size,
+              updatedAt: Date.now(),
+            }
+            await writeCustomSound(record)
+            setCustomAudio(record)
+            if (soundMode !== 'custom') {
+              if (!(await change('soundMode', 'custom'))) return
+            }
+            flash(translate('settings.soundImported'))
+          } catch (error) {
+            console.warn('[reply-completion-notify] could not import custom sound', error)
+            flash(translate('settings.soundStorageFailed'), 'error')
+          } finally {
+            setSoundBusy(null)
+          }
+        }
+
+        const previewSound = async () => {
+          if (!customAudio || soundBusy !== null) return
+          setSoundBusy('preview')
+          setNotice(null)
+          try {
+            if (!(await playCustomSoundRecord(customAudio))) {
+              flash(translate('settings.soundPlayFailed'), 'error')
+            }
+          } catch (error) {
+            console.warn('[reply-completion-notify] could not preview custom sound', error)
+            flash(translate('settings.soundPlayFailed'), 'error')
+          } finally {
+            setSoundBusy(null)
+          }
+        }
+
+        const deleteSound = async () => {
+          if (!customAudio || soundBusy !== null) return
+          setSoundBusy('delete')
+          setNotice(null)
+          try {
+            if (soundMode === 'custom') {
+              if (!(await change('soundMode', 'silent'))) return
+            }
+            stopCurrentSound()
+            await deleteCustomSound()
+            setCustomAudio(null)
+            flash(translate('settings.soundDeleted'))
+          } catch (error) {
+            console.warn('[reply-completion-notify] could not delete custom sound', error)
+            flash(translate('settings.soundStorageFailed'), 'error')
+          } finally {
+            setSoundBusy(null)
+          }
         }
 
         const heading = h('div', { className: 'rcn-heading', key: 'heading' },
@@ -852,6 +1243,85 @@ window.__ModuleLoader__.load({
           ),
         )
 
+        const soundDisabled = !writable || soundBusy !== null
+        const soundOption = (mode, labelKey, unavailable = false) => h('label', {
+          className: 'rcn-sound-option',
+          key: mode,
+        },
+          h('input', {
+            type: 'radio',
+            name: 'rcn-sound-mode',
+            className: 'rcn-radio',
+            value: mode,
+            checked: soundMode === mode,
+            disabled: soundDisabled || unavailable,
+            onChange: () => { void change('soundMode', mode) },
+          }),
+          translate(labelKey),
+        )
+        const soundFileLabel = customAudio
+          ? `${customAudio.name || 'audio'}${customAudio.size ? ` (${formatBytes(customAudio.size)})` : ''}`
+          : translate('settings.soundNone')
+        const soundButtons = [
+          h('button', {
+            type: 'button',
+            className: 'rcn-button',
+            key: 'import',
+            disabled: soundDisabled,
+            onClick: () => { if (soundFileInput.current) soundFileInput.current.click() },
+          }, translate(customAudio ? 'settings.soundReplace' : 'settings.soundImport')),
+        ]
+        if (customAudio) {
+          soundButtons.push(
+            h('button', {
+              type: 'button',
+              className: 'rcn-button',
+              key: 'preview',
+              disabled: soundDisabled,
+              onClick: () => { void previewSound() },
+            }, translate('settings.soundPreview')),
+            h('button', {
+              type: 'button',
+              className: 'rcn-button',
+              key: 'delete',
+              disabled: soundDisabled,
+              onClick: () => { void deleteSound() },
+            }, translate('settings.soundDelete')),
+          )
+        }
+        const soundRow = h('div', { className: 'rcn-row rcn-sound-row', key: 'sound' },
+          h('div', {
+            className: 'rcn-sound-group',
+            role: 'radiogroup',
+            'aria-labelledby': 'rcn-sound-label',
+            'aria-describedby': 'rcn-sound-hint',
+          },
+            h('div', { className: 'rcn-duration-head' },
+              h('div', { className: 'rcn-row-label', id: 'rcn-sound-label' }, translate('settings.sound')),
+              h('div', { className: 'rcn-row-hint', id: 'rcn-sound-hint' }, translate('settings.soundHint')),
+            ),
+            h('div', { className: 'rcn-sound-options' },
+              soundOption('silent', 'settings.soundSilent'),
+              soundOption('system', 'settings.soundSystem'),
+              soundOption('custom', 'settings.soundCustom', customAudio === null),
+            ),
+            h('div', { className: 'rcn-sound-custom' },
+              h('div', {
+                className: `rcn-sound-file${customAudio ? '' : ' rcn-sound-file-empty'}`,
+              }, soundFileLabel),
+              h('div', { className: 'rcn-actions rcn-sound-actions' }, ...soundButtons),
+              h('input', {
+                ref: soundFileInput,
+                type: 'file',
+                accept: SOUND_ACCEPT,
+                style: { display: 'none' },
+                disabled: soundDisabled,
+                onChange: (event) => { void importSound(event) },
+              }),
+            ),
+          ),
+        )
+
         const group = (key, headingKey, fields, extraRows = []) => h('section', { className: 'rcn-group', key, 'aria-label': translate(headingKey) },
           h('h3', { className: 'rcn-group-title' }, translate(headingKey)),
           h('div', { className: 'rcn-card' }, [...fields.map((field) => switchRow(field)), ...extraRows]),
@@ -895,7 +1365,7 @@ window.__ModuleLoader__.load({
           group('triggers', 'settings.triggers', ['notifyOnCovered', 'notifyOnMinimized', 'notifyOnTray'], [minDurationRow]),
           group('content', 'settings.content', ['showSessionName', 'showSummary'], [prefixRow]),
           group('duration', 'settings.duration', [], [durationRow]),
-          group('delivery', 'settings.delivery', ['notifyOnFailure', 'silent']),
+          group('delivery', 'settings.delivery', ['notifyOnFailure'], [soundRow]),
           h('section', { className: 'rcn-group', 'aria-label': translate('settings.testing') },
             h('h3', { className: 'rcn-group-title' }, translate('settings.testing')),
             h('div', { className: 'rcn-card' }, testRow),
@@ -914,7 +1384,11 @@ window.__ModuleLoader__.load({
         )
         const translate = ctx.locale.bind(NS)
         const form = ctx.configForms.get(SETTINGS_NAMESPACE)
-        const getSettings = () => ({ ...DEFAULTS, ...(form.getSnapshot().value || {}) })
+        const getSettings = () => {
+          const snapshot = form.getSnapshot()
+          const values = { ...DEFAULTS, ...(snapshot.value || {}) }
+          return { ...values, soundMode: effectiveSoundMode(snapshot, values) }
+        }
         const openSession = (sessionId) => ctx.uiWorkspace.openSession(sessionId)
         const readLatestReply = (sessionId, since) => ctx.sessions.using(
           sessionId,

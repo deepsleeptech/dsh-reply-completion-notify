@@ -1,6 +1,6 @@
 {
   "name": "dsh-reply-completion-notify",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Shows a Windows notification when a DeepSeek Harness reply completes while the desktop window is covered, unfocused, minimized, or hidden in the tray.",
   "license": "MIT",
   "author": "deepsleeptech",

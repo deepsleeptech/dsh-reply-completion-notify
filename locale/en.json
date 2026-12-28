@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Reply completion notifications",
-    "description": "Shows a Windows notification when a reply completes while the DeepSeek Harness Desktop window is not in the foreground: covered or unfocused, minimized to the taskbar, or hidden in the system tray. DSH Settings → Reply alerts provides trigger scenarios, a minimum task duration, the session name, a reply summary (first 30 characters, with “......” when longer), a custom title prefix, the notification duration (custom seconds or visible until clicked), silent mode, failure alerts, and a test notification. A visible, focused window does not notify. Only the desktop app can notify; Windows notifications and Do Not Disturb settings still apply."
+    "description": "Shows a Windows notification when a reply completes while the DeepSeek Harness Desktop window is not in the foreground: covered or unfocused, minimized to the taskbar, or hidden in the system tray. DSH Settings → Reply alerts provides trigger scenarios, a minimum task duration, the session name, a reply summary (first 30 characters, with “......” when longer), a custom title prefix, the notification duration (custom seconds or visible until clicked), a notification sound (silent, system sound, or imported local audio), failure alerts, and a test notification. A visible, focused window does not notify. Only the desktop app can notify; Windows notifications and Do Not Disturb settings still apply."
   }
 }

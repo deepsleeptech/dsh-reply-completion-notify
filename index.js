@@ -18,7 +18,9 @@ export const Config = z.object({
   notifyOnMinimized: z.boolean().default(true).volatile(),
   notifyOnTray: z.boolean().default(true).volatile(),
   notifyOnFailure: z.boolean().default(true).volatile(),
+  // Legacy mute switch from before soundMode existed; still readable for migration.
   silent: z.boolean().default(true).volatile(),
+  soundMode: z.union(['silent', 'system', 'custom']).default('silent').volatile(),
   showSessionName: z.boolean().default(true).volatile(),
   showSummary: z.boolean().default(true).volatile(),
   minDurationSec: z.number().default(0).volatile(),
