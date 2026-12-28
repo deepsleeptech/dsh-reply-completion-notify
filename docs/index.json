@@ -39,6 +39,18 @@
       },
       "versions": [
         {
+          "version": "1.3.0",
+          "publishTimestamp": 1798431939,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/deepsleeptech/dsh-reply-completion-notify",
+            "commit": "4a9d8cd71d357418893dbf1082d65ebdca89fdd6"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        },
+        {
           "version": "1.2.0",
           "publishTimestamp": 1798430046,
           "source": {
